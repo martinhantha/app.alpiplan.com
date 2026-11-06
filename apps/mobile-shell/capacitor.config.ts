@@ -31,8 +31,8 @@ const serverUrl = process.env.CAPACITOR_SERVER_URL?.replace(/\/+$/, "");
 
 /** Store version. `pnpm deploy:main` bumps versionCode and versionName and tags the release. */
 export const nativeAppVersion = {
-  versionCode: 17,
-  versionName: "1.0.16",
+  versionCode: 18,
+  versionName: "1.0.17",
 } as const;
 
 const config: CapacitorConfig = {
