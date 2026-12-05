@@ -8,7 +8,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U alpiplan -d alpiplan"]
       interval: 5s
@@ -20,35 +20,53 @@ services:
   redis-alpiplan:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: ["redis-server", "--appendonly", "yes"]
     networks:
       - alpiplan-network
 
+  # Daily DB backup to the S3 backup bucket (backup.sh, same as the other projects). The Deploy Panel's
+  # "Backups" tab lists/restores through this container (.deploy.json → backup.service).
   backup-alpiplan:
-    image: prodrigestivill/postgres-backup-local:16
+    platform: linux/amd64
     restart: unless-stopped
+    build:
+      context: .
+      dockerfile: cron.Dockerfile
+    image: alpiplan-backup
     environment:
-      POSTGRES_HOST: postgres-alpiplan
-      POSTGRES_DB: alpiplan
-      POSTGRES_USER: alpiplan
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alpiplan_dev_change_me}
-      SCHEDULE: "@daily"
-      BACKUP_DIR: /backups
-      BACKUP_KEEP_DAYS: 7
-      BACKUP_KEEP_WEEKS: 4
-      BACKUP_KEEP_MONTHS: 6
-    volumes:
-      - pg_backups:/backups
+      DB_HOST: postgres-alpiplan
+      DB_PORT: 5432
+      DB_NAME: alpiplan
+      DB_USERNAME: alpiplan
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-alpiplan_dev_change_me}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_BACKUP_BUCKET: ${AWS_BACKUP_BUCKET:-}
+      AWS_BUCKET: ${AWS_BUCKET:-}
     depends_on:
       postgres-alpiplan:
         condition: service_healthy
-    profiles:
-      - backup
+    volumes:
+      - "/root/backups/alpiplan:/backups"
+    # Cron does not inherit container env — persist vars for backup.sh.
+    # export -p writes quoted "export NAME='value'" lines, so passwords with $, &, spaces etc. survive sourcing.
+    command:
+      - sh
+      - "-c"
+      - |
+        export -p | grep -E '^export (DB_|AWS_)' > /etc/environment
+        echo '0 3 * * * . /etc/environment; /usr/local/bin/backup.sh >> /var/log/cron.log 2>&1' | crontab -
+        crond -f -l 2
+    labels:
+      - coolify.persistent=true
     networks:
       - alpiplan-network
+
 networks:
   alpiplan-network:
     name: alpiplan-network
@@ -56,4 +74,3 @@ networks:
 volumes:
   postgres_data:
   redis_data:
-  pg_backups:

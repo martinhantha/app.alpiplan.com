@@ -2,7 +2,7 @@
 /**
  * Schneller Hotfix-Deploy ohne Server-Build:
  *
- *   pnpm deploy:fast [--dry-run] [--migrate] [--no-push] [--no-logs]
+ *   pnpm deploy:fast [--dry-run] [--migrate] [--skip-backup] [--no-push] [--no-logs]
  *
  * 1. Prüft den Git-Stand und pusht den aktuellen Branch, falls er vor origin liegt.
  * 2. Startet Docker Desktop, falls der lokale Docker nicht läuft, und wartet darauf.
@@ -28,7 +28,8 @@ if (flag("help") || flag("h")) {
   console.log(`pnpm deploy:fast [Optionen]
 
   --dry-run     nur bauen und prüfen, nichts hochladen
-  --migrate     prisma migrate deploy vor dem Neustart ausführen
+  --migrate     prisma migrate deploy vor dem Neustart ausführen (vorher DB-Backup)
+  --skip-backup Migrationen ohne vorheriges Backup
   --no-push     Branch nicht automatisch pushen
   --no-logs     nach dem Deploy keine Logzeilen anzeigen
 
@@ -106,6 +107,7 @@ step(flag("dry-run") ? "Lokal bauen (Probelauf)" : "Lokal bauen und deployen");
 const passthrough = ["--yes", "--context", SERVER_CONTEXT, "--build-context", BUILD_CONTEXT];
 if (flag("dry-run")) passthrough.push("--dry-run");
 if (flag("migrate")) passthrough.push("--migrate");
+if (flag("skip-backup")) passthrough.push("--skip-backup");
 run("node", ["scripts/deploy-local.mjs", ...passthrough]);
 
 // 4. Logs
