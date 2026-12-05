@@ -1204,14 +1204,16 @@ watch(
 
 <template>
   <UContainer class="py-8 space-y-5">
+    <!-- Sticky: page title + actions and, in the calendar, its toolbar; closer together once scrolled. -->
     <div
-      class="sticky top-[var(--app-header-h,0px)] z-[9] -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 flex-wrap bg-neutral-50/80 backdrop-blur-xl backdrop-saturate-150 dark:bg-neutral-950/80 transition-[padding,box-shadow,border-color] duration-200 border-b"
+      class="sticky top-[var(--app-header-h,0px)] z-[9] -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 flex flex-col bg-neutral-50/95 backdrop-blur-xl backdrop-saturate-150 dark:bg-neutral-950/95 transition-[padding,gap,box-shadow,border-color] duration-200 border-b"
       :class="
         headerCompact
-          ? 'py-2 border-neutral-200/80 shadow-sm dark:border-neutral-800'
-          : 'py-0 border-transparent'
+          ? 'py-1.5 gap-1.5 sm:py-2 sm:gap-2 border-neutral-200/80 shadow-sm dark:border-neutral-800'
+          : 'py-0 gap-4 sm:gap-5 border-transparent'
       "
     >
+      <div class="flex items-center justify-between gap-3 flex-wrap">
       <div class="min-w-0">
         <p v-show="!headerCompact" class="text-sm text-muted font-medium">{{ t("appointments.breadcrumb") }}</p>
         <h1
@@ -1297,6 +1299,134 @@ watch(
           <span class="hidden sm:inline">{{ t("appointments.new") }}</span>
         </UButton>
       </div>
+      </div>
+
+      <template v-if="view === 'calendar'">
+      <!-- Phone: modes in one row, navigation + date in the next; desktop: all in one row, date on the right. -->
+      <div class="flex items-center gap-x-2 gap-y-1.5 flex-wrap">
+          <div class="inline-flex rounded-md border border-neutral-300 dark:border-neutral-700 overflow-hidden">
+            <button
+              type="button"
+              class="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm transition"
+              :class="
+                calendarMode === 'day'
+                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
+                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              "
+              @click="setCalendarMode('day')"
+            >
+              {{ t("appointments.day") }}
+            </button>
+            <button
+              type="button"
+              class="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
+              :class="
+                calendarMode === 'timeline'
+                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
+                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              "
+              @click="setCalendarMode('timeline')"
+            >
+              {{ t("appointments.timeline") }}
+            </button>
+            <button
+              type="button"
+              class="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
+              :class="
+                calendarMode === 'week' || (calendarMode === 'team' && !canPlanAllAppointments)
+                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
+                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              "
+              @click="setCalendarMode('week')"
+            >
+              {{ t("appointments.week") }}
+            </button>
+            <button
+              v-if="canPlanAllAppointments"
+              type="button"
+              class="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
+              :class="
+                calendarMode === 'team'
+                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
+                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              "
+              :title="t('appointments.teamWeek')"
+              @click="setCalendarMode('team')"
+            >
+              Team
+            </button>
+            <button
+              type="button"
+              class="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
+              :class="
+                calendarMode === 'month'
+                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
+                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+              "
+              @click="setCalendarMode('month')"
+            >
+              {{ t("appointments.month") }}
+            </button>
+          </div>
+          <div class="flex items-center gap-1">
+            <UButton size="sm" variant="outline" color="neutral" icon="i-lucide-chevron-left" @click="shiftCalendar(-1)" />
+            <UButton size="sm" variant="ghost" color="neutral" @click="goToToday">{{ t("common.today") }}</UButton>
+            <UButton
+              size="sm"
+              variant="outline"
+              color="neutral"
+              icon="i-lucide-calendar-search"
+              :aria-label="t('appointments.pickDate')"
+              :title="t('appointments.pickDate')"
+              @click="datePickerOpen = true"
+            />
+            <UButton size="sm" variant="outline" color="neutral" icon="i-lucide-chevron-right" @click="shiftCalendar(1)" />
+          </div>
+        <button
+          type="button"
+          class="ml-auto inline-flex items-center gap-1.5 rounded-md px-1.5 sm:px-2 py-1 text-xs sm:text-sm font-medium text-neutral-700 capitalize transition hover:bg-neutral-100 hover:text-primary-700 dark:text-neutral-200 dark:hover:bg-neutral-800 dark:hover:text-primary-200"
+          :title="t('appointments.pickDate')"
+          @click="datePickerOpen = true"
+        >
+          <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0 opacity-70" />
+          {{ calendarRangeLabel }}
+        </button>
+      </div>
+
+      <div
+        v-if="calendarMode === 'timeline'"
+        class="flex items-center gap-x-3 gap-y-2 flex-wrap text-sm text-neutral-600 dark:text-neutral-400"
+        :class="headerCompact ? 'max-sm:hidden' : ''"
+      >
+        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+          <input v-model="timeline.auto" type="checkbox" class="rounded border-neutral-300 dark:border-neutral-700" />
+          {{ t("appointments.align") }}
+        </label>
+        <div class="inline-flex items-center gap-1.5" :class="timeline.auto ? 'opacity-50' : ''">
+          <span>{{ t("common.from") }}</span>
+          <select
+            v-model.number="timeline.fromHour"
+            :disabled="timeline.auto"
+            class="rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-sm"
+          >
+            <option v-for="hour in 24" :key="hour - 1" :value="hour - 1">{{ formatHour(hour - 1) }}</option>
+          </select>
+          <span>{{ t("appointments.until") }}</span>
+          <select
+            v-model.number="timeline.toHour"
+            :disabled="timeline.auto"
+            class="rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-sm"
+          >
+            <option v-for="hour in 24" :key="hour" :value="hour" :disabled="hour <= timeline.fromHour">
+              {{ formatHour(hour) }}
+            </option>
+          </select>
+        </div>
+        <span v-if="timelineHiddenCount" class="text-xs text-amber-700 dark:text-amber-300">
+          {{ t("appointments.outsideRange", { count: timelineHiddenCount }) }}
+        </span>
+      </div>
+      </template>
     </div>
 
     <UAlert
@@ -1534,131 +1664,6 @@ watch(
     </template>
 
     <template v-else>
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div class="flex items-center gap-2 flex-wrap">
-          <div class="inline-flex rounded-md border border-neutral-300 dark:border-neutral-700 overflow-hidden">
-            <button
-              type="button"
-              class="px-3 py-1.5 text-sm transition"
-              :class="
-                calendarMode === 'day'
-                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
-                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              "
-              @click="setCalendarMode('day')"
-            >
-              {{ t("appointments.day") }}
-            </button>
-            <button
-              type="button"
-              class="px-3 py-1.5 text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
-              :class="
-                calendarMode === 'timeline'
-                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
-                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              "
-              @click="setCalendarMode('timeline')"
-            >
-              {{ t("appointments.timeline") }}
-            </button>
-            <button
-              type="button"
-              class="px-3 py-1.5 text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
-              :class="
-                calendarMode === 'week' || (calendarMode === 'team' && !canPlanAllAppointments)
-                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
-                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              "
-              @click="setCalendarMode('week')"
-            >
-              {{ t("appointments.week") }}
-            </button>
-            <button
-              v-if="canPlanAllAppointments"
-              type="button"
-              class="px-3 py-1.5 text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
-              :class="
-                calendarMode === 'team'
-                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
-                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              "
-              :title="t('appointments.teamWeek')"
-              @click="setCalendarMode('team')"
-            >
-              Team
-            </button>
-            <button
-              type="button"
-              class="px-3 py-1.5 text-sm border-l border-neutral-300 dark:border-neutral-700 transition"
-              :class="
-                calendarMode === 'month'
-                  ? 'bg-primary-100 text-primary-900 dark:bg-primary-900/40 dark:text-primary-100'
-                  : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-              "
-              @click="setCalendarMode('month')"
-            >
-              {{ t("appointments.month") }}
-            </button>
-          </div>
-          <div class="flex items-center gap-1">
-            <UButton size="sm" variant="outline" color="neutral" icon="i-lucide-chevron-left" @click="shiftCalendar(-1)" />
-            <UButton size="sm" variant="ghost" color="neutral" @click="goToToday">{{ t("common.today") }}</UButton>
-            <UButton
-              size="sm"
-              variant="outline"
-              color="neutral"
-              icon="i-lucide-calendar-search"
-              :aria-label="t('appointments.pickDate')"
-              :title="t('appointments.pickDate')"
-              @click="datePickerOpen = true"
-            />
-            <UButton size="sm" variant="outline" color="neutral" icon="i-lucide-chevron-right" @click="shiftCalendar(1)" />
-          </div>
-        </div>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-neutral-700 capitalize transition hover:bg-neutral-100 hover:text-primary-700 dark:text-neutral-200 dark:hover:bg-neutral-800 dark:hover:text-primary-200"
-          :title="t('appointments.pickDate')"
-          @click="datePickerOpen = true"
-        >
-          <UIcon name="i-lucide-calendar-days" class="size-4 shrink-0 opacity-70" />
-          {{ calendarRangeLabel }}
-        </button>
-      </div>
-
-      <div
-        v-if="calendarMode === 'timeline'"
-        class="flex items-center gap-x-3 gap-y-2 flex-wrap text-sm text-neutral-600 dark:text-neutral-400"
-      >
-        <label class="inline-flex items-center gap-1.5 cursor-pointer">
-          <input v-model="timeline.auto" type="checkbox" class="rounded border-neutral-300 dark:border-neutral-700" />
-          {{ t("appointments.align") }}
-        </label>
-        <div class="inline-flex items-center gap-1.5" :class="timeline.auto ? 'opacity-50' : ''">
-          <span>{{ t("common.from") }}</span>
-          <select
-            v-model.number="timeline.fromHour"
-            :disabled="timeline.auto"
-            class="rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-sm"
-          >
-            <option v-for="hour in 24" :key="hour - 1" :value="hour - 1">{{ formatHour(hour - 1) }}</option>
-          </select>
-          <span>{{ t("appointments.until") }}</span>
-          <select
-            v-model.number="timeline.toHour"
-            :disabled="timeline.auto"
-            class="rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-sm"
-          >
-            <option v-for="hour in 24" :key="hour" :value="hour" :disabled="hour <= timeline.fromHour">
-              {{ formatHour(hour) }}
-            </option>
-          </select>
-        </div>
-        <span v-if="timelineHiddenCount" class="text-xs text-amber-700 dark:text-amber-300">
-          {{ t("appointments.outsideRange", { count: timelineHiddenCount }) }}
-        </span>
-      </div>
-
       <div v-if="!primaryTenant" class="rounded-lg border border-neutral-200 dark:border-neutral-800 p-4 text-sm text-neutral-600 dark:text-neutral-400">
         {{ t("appointments.membershipRequired") }}
       </div>
@@ -1796,7 +1801,7 @@ watch(
         </div>
       </template>
 
-      <div v-else-if="calendarMode === 'team' && canPlanAllAppointments" class="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+      <div v-else-if="calendarMode === 'team' && canPlanAllAppointments" class="isolate overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
         <table class="w-full min-w-[56rem] table-fixed border-collapse text-xs">
           <thead>
             <tr class="bg-neutral-50 dark:bg-neutral-900/60">

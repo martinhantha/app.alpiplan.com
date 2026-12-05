@@ -410,8 +410,9 @@ function chipTitle(appointment: T) {
 
 <template>
   <div
-    class="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-(--shadow-soft) dark:border-neutral-800 dark:bg-neutral-950"
+    class="isolate overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-(--shadow-soft) dark:border-neutral-800 dark:bg-neutral-950"
   >
+    <!-- isolate (above): the sticky name column (z-30) and hour row stay below the page's sticky header -->
     <div class="overflow-x-auto">
       <div class="flex min-w-full w-max">
         <!-- Names column -->
