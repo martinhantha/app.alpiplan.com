@@ -34,6 +34,25 @@ const links = computed(() => {
   return base;
 });
 
+/** Height of the sticky mobile header, so page-level sticky bars can sit right below it. */
+const appHeader = ref<HTMLElement | null>(null);
+let appHeaderObserver: ResizeObserver | undefined;
+function syncAppHeaderHeight() {
+  const height = appHeader.value?.offsetHeight ?? 0;
+  document.documentElement.style.setProperty("--app-header-h", `${height}px`);
+}
+onMounted(() => {
+  syncAppHeaderHeight();
+  if (appHeader.value && typeof ResizeObserver !== "undefined") {
+    appHeaderObserver = new ResizeObserver(syncAppHeaderHeight);
+    appHeaderObserver.observe(appHeader.value);
+  }
+});
+onBeforeUnmount(() => {
+  appHeaderObserver?.disconnect();
+  document.documentElement.style.removeProperty("--app-header-h");
+});
+
 function navClass(to: string) {
   return route.path === to
     ? "bg-primary-50 text-primary-700 dark:bg-primary-950/60 dark:text-primary-200"
@@ -111,6 +130,7 @@ function navClass(to: string) {
       <div class="hidden lg:block lg:w-72 xl:w-80 shrink-0" aria-hidden="true" />
       <div class="min-w-0 flex-1">
         <header
+          ref="appHeader"
           class="sticky top-0 z-10 bg-neutral-50/80 backdrop-blur-xl backdrop-saturate-150 dark:bg-neutral-950/80 lg:hidden pt-[var(--app-safe-top)]"
         >
           <div class="px-4 py-3 flex items-center justify-between gap-3">

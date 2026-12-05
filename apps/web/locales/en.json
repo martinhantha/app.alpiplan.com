@@ -424,7 +424,7 @@
     "new": "New appointment",
     "filterHintCalendar": "In the calendar the selected day, week or month applies — here only search and assignment.",
     "filterHintList": "Appointment type, status and date range apply to the list.",
-    "searchPlaceholder": "Customer or contact text",
+    "searchPlaceholder": "Customer, contact text or note",
     "statusOpen": "Open",
     "statusDraft": "Draft",
     "statusDone": "Done",

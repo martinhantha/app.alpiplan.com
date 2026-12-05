@@ -424,7 +424,7 @@
     "new": "Nuovo appuntamento",
     "filterHintCalendar": "Nel calendario vale il giorno, la settimana o il mese scelto — qui solo ricerca e assegnazione.",
     "filterHintList": "Tipo, stato e periodo valgono per l’elenco.",
-    "searchPlaceholder": "Cliente o testo del contatto",
+    "searchPlaceholder": "Cliente, testo del contatto o nota",
     "statusOpen": "Aperti",
     "statusDraft": "Bozza",
     "statusDone": "Fatto",

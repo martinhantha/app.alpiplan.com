@@ -1176,6 +1176,9 @@ watch(quickOpen, (open) => {
   }
 });
 
+/** Sticky page header that shrinks once the user scrolls. */
+const headerCompact = useCompactOnScroll();
+
 onBeforeUnmount(() => {
   if (lastMoveTimer) clearTimeout(lastMoveTimer);
 });
@@ -1201,14 +1204,24 @@ watch(
 
 <template>
   <UContainer class="py-8 space-y-5">
-    <div class="flex items-center justify-between gap-3 flex-wrap">
-      <div>
-        <p class="text-sm text-muted font-medium">{{ t("appointments.breadcrumb") }}</p>
-        <h1 class="font-display text-3xl sm:text-4xl">
+    <div
+      class="sticky top-[var(--app-header-h,0px)] z-[9] -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 flex-wrap bg-neutral-50/80 backdrop-blur-xl backdrop-saturate-150 dark:bg-neutral-950/80 transition-[padding,box-shadow,border-color] duration-200 border-b"
+      :class="
+        headerCompact
+          ? 'py-2 border-neutral-200/80 shadow-sm dark:border-neutral-800'
+          : 'py-0 border-transparent'
+      "
+    >
+      <div class="min-w-0">
+        <p v-show="!headerCompact" class="text-sm text-muted font-medium">{{ t("appointments.breadcrumb") }}</p>
+        <h1
+          class="font-display transition-[font-size,line-height] duration-200"
+          :class="headerCompact ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-4xl'"
+        >
           {{ t("appointments.title") }}
           <span class="ml-2 text-sm font-normal text-neutral-500">({{ pagination.total }})</span>
         </h1>
-        <p v-if="!canManageTenant" class="mt-1 text-sm text-neutral-500">
+        <p v-if="!canManageTenant" v-show="!headerCompact" class="mt-1 text-sm text-neutral-500">
           {{ canPlanAllAppointments ? "" : t("appointments.ownOnly") }}{{ t("appointments.deleteAdminOnly") }}
         </p>
       </div>

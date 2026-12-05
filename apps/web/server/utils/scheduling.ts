@@ -721,6 +721,7 @@ export async function listAppointments(
                   {
                     OR: [
                       { appointmentContactText: { contains: q, mode: "insensitive" } },
+                      { unstructuredNote: { contains: q, mode: "insensitive" } },
                       { customer: { displayName: { contains: q, mode: "insensitive" } } },
                     ],
                   } satisfies Prisma.AppointmentWhereInput,

@@ -424,7 +424,7 @@
     "new": "Neuer Termin",
     "filterHintCalendar": "Im Kalender gilt der gewählte Tag, die Woche oder der Monat — hier nur Suche und Zuordnung.",
     "filterHintList": "Termintyp, Status und Zeitraum gelten für die Liste.",
-    "searchPlaceholder": "Kunde oder Kontakttext",
+    "searchPlaceholder": "Kunde, Kontakttext oder Notiz",
     "statusOpen": "Offen",
     "statusDraft": "Entwurf",
     "statusDone": "Erledigt",
