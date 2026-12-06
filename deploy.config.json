@@ -1,0 +1,48 @@
+{
+    "git": {
+        "developBranch": "develop",
+        "productionBranch": "master"
+    },
+    "coolify": {
+        "localBuild": {
+            "server": "root@coolify.myflights.cloud",
+            "parts": {
+                "web": {
+                    "label": "Web",
+                    "service": "web-alpiplan",
+                    "dockerfile": "apps/web/Dockerfile",
+                    "source": "worktree",
+                    "productionEnv": false,
+                    "health": "/api/health",
+                    "probe": "test -x /app/node_modules/.bin/prisma",
+                    "migrate": {
+                        "status": "cd /app && ./node_modules/.bin/prisma migrate status",
+                        "command": "cd /app && ./node_modules/.bin/prisma migrate deploy",
+                        "network": "alpiplan-network",
+                        "env": [
+                            "DATABASE_URL"
+                        ]
+                    },
+                    "envIgnore": [
+                        "AWS_ACCESS_KEY_ID",
+                        "AWS_BACKUP_BUCKET",
+                        "AWS_ENDPOINT",
+                        "AWS_REGION",
+                        "AWS_SECRET_ACCESS_KEY",
+                        "CAPACITOR_SERVER_URL",
+                        "DATABASE_URL",
+                        "MONGODB_DB",
+                        "MONGODB_URI"
+                    ]
+                }
+            }
+        }
+    },
+    "backup": {
+        "service": "backup-alpiplan",
+        "stop": [
+            "web-alpiplan",
+            "worker-alpiplan"
+        ]
+    }
+}

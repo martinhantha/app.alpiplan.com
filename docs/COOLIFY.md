@@ -10,7 +10,7 @@ Coolify orchestriert Docker-Compose-Stacks. Dieses Repository liefert [`docker-c
 | `redis` | Sessions, Rate-Limits, Queues (MVP minimal) |
 | `web` | Nuxt 4 + Nitro (SSR, `/api/v1/*`, Cookie-Session `/api/auth/*`) — siehe `apps/web` |
 | `worker` | Optional: Hintergrundjobs (`docker compose --profile worker up`) |
-| `backup` | Optional: täglicher `pg_dump` via Profil `backup` |
+| `backup-alpiplan` | Täglicher `pg_dump` in den S3-Backup-Bucket (`backup.sh`, `cron.Dockerfile`) |
 
 ## Coolify: empfohlene Schritte
 
@@ -23,7 +23,7 @@ Coolify orchestriert Docker-Compose-Stacks. Dieses Repository liefert [`docker-c
    - JWT / OIDC Secrets für Auth
    - Push (FCM): `FIREBASE_SERVICE_ACCOUNT` = kompletter Inhalt der Dienstkonto-JSON (eine Zeile / Multiline-Secret). Nicht die `google-services.json`.
    - **`DATABASE_URL` muss gesetzt sein**: Beim Start des **web**-Containers führt [`apps/web/docker-entrypoint.sh`](../apps/web/docker-entrypoint.sh) automatisch `prisma migrate deploy` aus (Stand in Postgres-Tabelle `_prisma_migrations`). Abschalten: `RUN_DB_MIGRATIONS=0`. Die 15-Minuten-Erinnerung und das Vortags-Briefing (Standard 20:00, pro Benutzer einstellbar) sendet der **web**-Prozess, kein extra Worker.
-4. **Persistent Volumes** für Postgres-Daten und optional `pg_backups` mounten.
+4. **Persistent Volumes** für Postgres-Daten mounten; lokale Kopien der Backups liegen am Server unter `/root/backups/alpiplan`.
 5. **Reverse Proxy / TLS**: Coolify vergibt automatisch Zertifikate; öffentliche Domain für die **Web-/API-App** ist **`app.alpiplan.com`** (`web`, Port 3000 im Compose-Beispiel).
 6. **Worker & Backup**: In Coolify als zusätzliche Services deployen oder dieselben Compose-Profile nutzen, sofern unterstützt.
 
@@ -34,58 +34,28 @@ Coolify orchestriert Docker-Compose-Stacks. Dieses Repository liefert [`docker-c
 - Healthcheck: `GET /api/health`
 - DB-Migrationen: automatisch beim Container-Start (siehe Entrypoint oben); lokal manuell: `pnpm db:deploy`
 
-### Release auf main (`pnpm deploy:main`)
+### Deploy (globales Deploy-Script)
 
-Alltagsarbeit liegt auf **`develop`**. Coolify deployt **`main`**.
+Alpiplan läuft wie die anderen Projekte über das globale Deploy-Script (`$DEPLOY_SCRIPT_HOME`, Repo `hantha/globaldeployscript`): [`deploy.js`](../deploy.js) ist nur der Verweis darauf, die Einstellungen stehen in [`deploy.config.json`](../deploy.config.json). Im VS-Code-Deploy-Panel erscheinen damit Deploy, Rollback und der Tab „Backups“.
 
-`pnpm deploy:main` erhöht `nativeAppVersion` in [`apps/mobile-shell/capacitor.config.ts`](../apps/mobile-shell/capacitor.config.ts) (`versionCode` + 1, `versionName` als Patch), committet das auf `develop`, setzt das Tag `vX.Y.Z` und fast-forwardet `main` auf denselben Commit. Danach landen `develop`, `main` und das Tag auf `origin`.
-
-`pnpm deploy` ist ein eingebauter pnpm-Befehl und startet dieses Script nicht.
-
-```bash
-git checkout develop
-pnpm deploy:main --dry-run    # nächste Version anzeigen
-pnpm deploy:main              # Patch, z. B. 1.0.12 → 1.0.13
-pnpm deploy:main --minor      # 1.0.12 → 1.1.0
-pnpm deploy:main --version 2.0.0
-```
-
-`main` muss ein Vorfahre von `develop` sein. Liegen auf `main` Commits, die `develop` nicht hat, bricht das Script ab — zuerst `main` nach `develop` mergen.
-
-Einmalig, falls `develop` noch fehlt:
+- Branches: Alltag auf **`develop`**, live ist **`master`**. Ein Deploy ist immer ein Release: Version in `package.json` +1 (Tag `vX.Y.Z`), `develop` → `master`, Push.
+- Gebaut wird lokal (Docker Desktop), nicht am Server: Image aus `apps/web/Dockerfile` vom Repo-Root, Upload über SSH, Neustart von `web-alpiplan`, Health-Check auf `/api/health`, bei Fehler Rückfrage zum Rollback.
+- Migrationen: Gibt es ausstehende Prisma-Migrationen, sichert das Script zuerst die Datenbank (Backup-Container, Ordner `<datum>_pre-migrate` im Backup-Bucket) und führt sie dann vor dem Neustart aus. Schlägt eines davon fehl, läuft die alte Version weiter.
+- In Coolify muss für `web-alpiplan` „Auto Deploy“ aus sein, sonst baut der Push auf `master` zusätzlich am Server.
 
 ```bash
-git checkout -b develop
-git push -u origin develop
+pnpm run deploy              # interaktiv (pnpm deploy ist ein eigener pnpm-Befehl)
+node deploy.js --master      # Release mit Patch-Version
+node deploy.js --dry-run     # nur lokal bauen und prüfen
+node deploy.js --rollback    # zurück auf die vorige Version am Server (Datenbank bleibt, wie sie ist)
+node deploy.js --help        # alle Optionen
 ```
 
-In Coolify den Produktions-Branch auf `main` stellen. Startet Coolify den Build nicht von selbst, denselben Commit mit `pnpm deploy:local` ausliefern.
+Die Version der Handy-App (`nativeAppVersion` in [`apps/mobile-shell/capacitor.config.ts`](../apps/mobile-shell/capacitor.config.ts)) ist davon getrennt und wird beim App-Build von Hand erhöht.
 
-### Alles in einem Schritt (`pnpm deploy:fast`)
+### Backup
 
-[`scripts/deploy-fast.mjs`](../scripts/deploy-fast.mjs) kapselt den lokalen Weg für Hotfixes: prüft den Git-Stand und pusht den Branch bei Bedarf, startet Docker Desktop, falls es nicht läuft, ruft `deploy-local` mit den vorbelegten Contexts auf (`DEPLOY_CONTEXT`, Standard `avelom.cloud`; `DEPLOY_BUILD_CONTEXT`, Standard `desktop-linux`) und zeigt danach die Push-, Assistant- und Fehlerzeilen des neuen Containers.
-
-```bash
-pnpm deploy:fast --dry-run   # nur bauen und prüfen
-pnpm deploy:fast             # bauen, hochladen, neu starten, Logs zeigen
-pnpm deploy:fast --migrate   # zusätzlich Migrationen vor dem Neustart
-```
-
-Es wird ausschließlich der Container der Anwendung `web-alpiplan` neu gestartet (`--no-deps`), andere Coolify-Anwendungen sowie Postgres und Redis bleiben unberührt.
-
-### Lokal bauen statt am Server (`pnpm deploy:local`)
-
-Für den Fall, dass der Server-Build zu schwer ist: [`scripts/deploy-local.mjs`](../scripts/deploy-local.mjs) baut das Web-Image lokal für die Server-Architektur, lädt es über den Docker-Context (SSH) auf den Server und startet den bestehenden Coolify-Container damit neu. In Coolify muss nichts umgestellt werden.
-
-```bash
-pnpm deploy:local --dry-run   # nur lokal bauen + Server prüfen
-pnpm deploy:local             # bauen, hochladen, neu starten, /api/health prüfen
-pnpm deploy:local --migrate   # optional: Migrationen vor dem Neustart (zusätzlich zum Entrypoint)
-```
-
-- Voraussetzungen: Docker Desktop läuft, SSH-Docker-Context zum Server (`docker context ls`), sauberer und gepushter Git-Stand.
-- Das Script passt die von Coolify generierte `/data/coolify/applications/<uuid>/docker-compose.yaml` an (Backup: `*.before-local`). Coolify zeigt danach weiterhin den letzten eigenen Deploy an; der nächste normale Coolify-Deploy baut wieder am Server.
-- Bei fehlgeschlagenem Health-Check wird angeboten, auf die vorherige Version zurückzusetzen. Alte Images bis auf die aktuelle und die vorherige Version werden entfernt.
+Der Dienst `backup-alpiplan` in [`docker-compose-base.yml`](../docker-compose-base.yml) (Coolify-Ressource **database-alpiplan**) sichert täglich um 3 Uhr die Datenbank mit [`backup.sh`](../backup.sh) in den S3-Backup-Bucket (`db/<YYYY-MM-DD_HH-MM>[_tag]/`). Aufbewahrung: alles der letzten 21 Tage, davor das erste Backup jedes Monats. Variablen in Coolify bei database-alpiplan: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT`, `AWS_REGION`, `AWS_BACKUP_BUCKET` (`AWS_BUCKET` nur, wenn es einen Datei-Bucket gibt). Einspielen über den Tab „Backups“ im Deploy-Panel (vorher wird automatisch gesichert).
 
 ## Capacitor (Mobile Shell)
 
@@ -94,4 +64,4 @@ pnpm deploy:local --migrate   # optional: Migrationen vor dem Neustart (zusätzl
 
 ## Restore-Drill
 
-- Quartalsweise Test-Restore aus `pg_backups` (oder externem Object Storage) durchführen und dokumentieren.
+- Quartalsweise Test-Restore aus dem Backup-Bucket durchführen (Deploy-Panel → Backups → „Probelauf“) und dokumentieren.
