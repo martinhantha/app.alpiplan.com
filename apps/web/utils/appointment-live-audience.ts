@@ -1,4 +1,5 @@
 import type { AppointmentLiveEvent } from "../types/live-events";
+import { BUSINESS_TIME_ZONE } from "./rome-time";
 
 export type LiveAppointmentTeacher = {
   id?: string | null;
@@ -98,6 +99,8 @@ export function liveEventNotificationCopy(
 } {
   const format = (value: string) =>
     new Intl.DateTimeFormat("de-DE", {
+      // The server runs in UTC; without this, push texts show the time one hour (CEST: two) early.
+      timeZone: BUSINESS_TIME_ZONE,
       weekday: "short",
       day: "2-digit",
       month: "2-digit",
