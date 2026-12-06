@@ -1203,15 +1203,16 @@ watch(
 </script>
 
 <template>
-  <UContainer class="py-8 space-y-5">
-    <!-- Sticky: page title + actions and, in the calendar, its toolbar; closer together once scrolled. -->
+  <div>
+    <!-- Sticky bar over the full content width (right of the sidebar), flush with the top: page title + actions
+         and, in the calendar, its toolbar; closer together once scrolled. Inner container keeps the alignment. -->
     <div
-      class="sticky top-[var(--app-header-h,0px)] z-[9] -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 flex flex-col bg-neutral-50/95 backdrop-blur-xl backdrop-saturate-150 dark:bg-neutral-950/95 transition-[padding,gap,box-shadow,border-color] duration-200 border-b"
-      :class="
-        headerCompact
-          ? 'py-1.5 gap-1.5 sm:py-2 sm:gap-2 border-neutral-200/80 shadow-sm dark:border-neutral-800'
-          : 'py-0 gap-4 sm:gap-5 border-transparent'
-      "
+      class="sticky top-[var(--app-header-h,0px)] z-[9] bg-neutral-50/95 backdrop-blur-xl backdrop-saturate-150 dark:bg-neutral-950/95 transition-[box-shadow,border-color] duration-200 border-b"
+      :class="headerCompact ? 'border-neutral-200/80 shadow-sm dark:border-neutral-800' : 'border-transparent'"
+    >
+    <UContainer
+      class="flex flex-col transition-[padding,gap] duration-200"
+      :class="headerCompact ? 'py-1.5 gap-1.5 sm:py-2 sm:gap-2' : 'pt-8 pb-4 gap-4 sm:gap-5'"
     >
       <div class="flex items-center justify-between gap-3 flex-wrap">
       <div class="min-w-0">
@@ -1427,8 +1428,10 @@ watch(
         </span>
       </div>
       </template>
+    </UContainer>
     </div>
 
+    <UContainer class="pt-5 pb-8 space-y-5">
     <UAlert
       v-if="error"
       color="error"
@@ -2155,4 +2158,5 @@ watch(
       </template>
     </UModal>
   </UContainer>
+  </div>
 </template>

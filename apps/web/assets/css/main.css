@@ -70,6 +70,8 @@
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ui-radius: 0.375rem;
+  /* UContainer: use the whole width next to the sidebar (Nuxt UI default caps it at 80rem). Forms keep their own max-w. */
+  --ui-container: 100%;
 }
 
 /* Account setting uiScale — rem-based UI (text, buttons, spacing) scales with root size. */
