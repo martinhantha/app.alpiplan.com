@@ -1179,8 +1179,28 @@ watch(quickOpen, (open) => {
 /** Sticky page header that shrinks once the user scrolls. */
 const headerCompact = useCompactOnScroll();
 
+/** Height of the sticky page bar, so the team view's date row can dock right below it. */
+const pageBar = ref<HTMLElement | null>(null);
+const pageBarHeight = ref(0);
+let pageBarObserver: ResizeObserver | undefined;
+
+/** The team table scrolls sideways in its own box; its sticky date row follows that scroll. */
+const teamHeadScroll = ref<HTMLElement | null>(null);
+function syncTeamHeadScroll(event: Event) {
+  if (teamHeadScroll.value) teamHeadScroll.value.scrollLeft = (event.target as HTMLElement).scrollLeft;
+}
+
+onMounted(() => {
+  if (!pageBar.value || typeof ResizeObserver === "undefined") return;
+  pageBarObserver = new ResizeObserver(() => {
+    pageBarHeight.value = pageBar.value?.offsetHeight ?? 0;
+  });
+  pageBarObserver.observe(pageBar.value);
+});
+
 onBeforeUnmount(() => {
   if (lastMoveTimer) clearTimeout(lastMoveTimer);
+  pageBarObserver?.disconnect();
 });
 
 onMounted(async () => {
@@ -1207,6 +1227,7 @@ watch(
     <!-- Sticky bar over the full content width (right of the sidebar), flush with the top: page title + actions
          and, in the calendar, its toolbar; closer together once scrolled. Inner container keeps the alignment. -->
     <div
+      ref="pageBar"
       class="sticky top-[var(--app-header-h,0px)] z-[9] bg-neutral-50/95 backdrop-blur-xl backdrop-saturate-150 dark:bg-neutral-950/95 transition-[box-shadow,border-color] duration-200 border-b"
       :class="headerCompact ? 'border-neutral-200/80 shadow-sm dark:border-neutral-800' : 'border-transparent'"
     >
@@ -1806,8 +1827,19 @@ watch(
         </div>
       </template>
 
-      <div v-else-if="calendarMode === 'team' && canPlanAllAppointments" class="isolate overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+      <!-- No overflow on the outer box: the date row must stick to the page, not to a scroll container.
+           Head and body are separate tables with the same columns; the head follows the body's sideways scroll. -->
+      <div v-else-if="calendarMode === 'team' && canPlanAllAppointments" class="isolate rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <div
+          ref="teamHeadScroll"
+          class="sticky z-20 overflow-hidden rounded-t-lg bg-white dark:bg-neutral-950"
+          :style="{ top: `calc(var(--app-header-h, 0px) + ${pageBarHeight}px)` }"
+        >
         <table class="w-full min-w-[56rem] table-fixed border-collapse text-xs">
+          <colgroup>
+            <col class="w-40" />
+            <col v-for="day in weekDays" :key="day.key" />
+          </colgroup>
           <thead>
             <tr class="bg-neutral-50 dark:bg-neutral-900/60">
               <th class="sticky left-0 z-10 w-40 border-b border-neutral-200 bg-neutral-50 px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wider text-neutral-400 dark:border-neutral-800 dark:bg-neutral-900">
@@ -1825,6 +1857,14 @@ watch(
               </th>
             </tr>
           </thead>
+        </table>
+        </div>
+        <div class="overflow-x-auto" @scroll="syncTeamHeadScroll">
+        <table class="w-full min-w-[56rem] table-fixed border-collapse text-xs">
+          <colgroup>
+            <col class="w-40" />
+            <col v-for="day in weekDays" :key="day.key" />
+          </colgroup>
           <tbody>
             <tr v-if="!teamRows.length">
               <td colspan="8" class="px-3 py-4 text-sm text-neutral-500">{{ t("appointments.noTeachers", { teacher: teacherLabel }) }}</td>
@@ -1889,6 +1929,7 @@ watch(
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
 
       <div v-else-if="calendarMode === 'week' || calendarMode === 'team'" class="grid grid-cols-1 gap-2 md:grid-cols-7">
