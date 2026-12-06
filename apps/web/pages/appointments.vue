@@ -1758,15 +1758,16 @@ watch(
                 class="rounded-md border border-l-[3px] border-neutral-200 dark:border-neutral-800 px-2.5 py-2 text-sm bg-neutral-50 dark:bg-neutral-900"
                 :style="!canPlanAllAppointments || column.id === UNASSIGNED_ROW_ID ? {} : { borderLeftColor: avatarColor(column.id, column.color) }"
               >
-                <div class="flex items-start justify-between gap-2">
+                <!-- Info on top, actions in their own row below: side by side the actions squeezed time and name. -->
+                <div class="flex flex-col gap-2">
                   <button
                     type="button"
-                    class="min-w-0 flex-1 cursor-pointer rounded-md text-left"
+                    class="min-w-0 w-full cursor-pointer rounded-md text-left"
                     :aria-label="t('appointment.info.open')"
                     @click="openAppointmentInfo(appointment)"
                   >
-                    <div class="flex items-center gap-2">
-                      <span class="font-medium tabular-nums">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-medium tabular-nums whitespace-nowrap">
                         {{ formatTime(appointment.startsAt) }}–{{ formatTime(appointment.endsAt) }}
                       </span>
                       <UBadge
@@ -1786,6 +1787,7 @@ watch(
                   </button>
                   <AppointmentQuickActions
                     compact
+                    class="w-full border-t border-neutral-200/80 pt-1.5 dark:border-neutral-800"
                     :appointment="appointment"
                     :loading="savingId === appointment.id"
                     :show-edit="canAccessWorkspace"
