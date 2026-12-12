@@ -1,4 +1,5 @@
 import { getQuery, getRouterParam } from "h3";
+import { canSeeAppointmentPayment, withAppointmentPayment } from "~/server/utils/appointment-payment";
 import { requireTenantAccess, staffAppointmentScope } from "~/server/utils/authz";
 import { listAppointments, MAX_APPOINTMENT_PAGE_SIZE } from "~/server/utils/scheduling";
 
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
     return emptyList(query);
   }
 
-  return listAppointments(access.tenant.id, {
+  const result = await listAppointments(access.tenant.id, {
     from: queryString(query.from),
     to: queryString(query.to),
     teacherId: scope.forceTeacherId ?? queryString(query.teacherId),
@@ -39,5 +40,8 @@ export default defineEventHandler(async (event) => {
     page: queryString(query.page),
     pageSize: queryString(query.pageSize),
     sort: queryString(query.sort),
+    // Ignored for staff: filtering would reveal which appointments are paid.
+    paid: canSeeAppointmentPayment(access) ? queryString(query.paid) : undefined,
   });
+  return { ...result, data: await withAppointmentPayment(access, result.data) };
 });

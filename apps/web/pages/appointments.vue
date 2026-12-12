@@ -34,6 +34,9 @@ interface AppointmentListItem {
     displayName: string;
     phones?: { e164: string | null; raw: string | null; isPrimary: boolean }[];
   } | null;
+  /** Only delivered to admins/superadmins. */
+  paidAt?: string | null;
+  paidBy?: { id: string; name: string } | null;
 }
 
 interface Pagination {
@@ -193,6 +196,8 @@ const filters = reactive({
   teacherId: "",
   lessonTypeId: "",
   status: DEFAULT_STATUS_FILTER,
+  /** Admin-only: "" = all, "paid" or "unpaid". */
+  paid: "",
   from: "",
   to: "",
 });
@@ -200,7 +205,7 @@ const page = ref(1);
 const pageSize = ref(25);
 
 const filterAutoApply = useFilterAutoApply(
-  () => [filters.q, filters.teacherId, filters.lessonTypeId, filters.status, filters.from, filters.to],
+  () => [filters.q, filters.teacherId, filters.lessonTypeId, filters.status, filters.paid, filters.from, filters.to],
   applyFilters,
   () => canLoad.value,
 );
@@ -240,6 +245,19 @@ const lessonTypeFilterItems = computed(() => [
   })),
 ]);
 
+const paidFilterItems = computed(() => [
+  { label: t("common.all"), value: ALL_FILTER_VALUE },
+  { label: t("appointments.paidFilterPaid"), value: "paid" },
+  { label: t("appointments.paidFilterUnpaid"), value: "unpaid" },
+]);
+
+const paidFilterModel = computed({
+  get: () => filters.paid || ALL_FILTER_VALUE,
+  set: (value: string) => {
+    filters.paid = value === ALL_FILTER_VALUE ? "" : value;
+  },
+});
+
 const lessonTypeFilterModel = computed({
   get: () => filters.lessonTypeId || ALL_FILTER_VALUE,
   set: (value: string) => {
@@ -276,6 +294,7 @@ const activeFilterCount = computed(() => {
   if (view.value === "list") {
     if (filters.lessonTypeId) n += 1;
     if (filters.status !== DEFAULT_STATUS_FILTER) n += 1;
+    if (canManageTenant.value && filters.paid) n += 1;
     if (filters.from) n += 1;
     if (filters.to) n += 1;
   }
@@ -343,6 +362,7 @@ async function loadAppointments() {
           teacherId: filters.teacherId || undefined,
           lessonTypeId: isCalendar ? undefined : filters.lessonTypeId || undefined,
           status: isCalendar ? undefined : filters.status || undefined,
+          paid: isCalendar || !canManageTenant.value ? undefined : filters.paid || undefined,
           from: fromIso,
           to: toIso,
           page: isCalendar ? 1 : page.value,
@@ -904,6 +924,13 @@ function timelineMenuItems(appointment: AppointmentListItem): DropdownMenuItem[]
       ...(canCompleteAppointment(appointment)
         ? [{ label: t("appointments.markDone"), icon: "i-lucide-check", onSelect: () => markCompleted(appointment) }]
         : []),
+      ...(canManageTenant.value
+        ? [
+            appointment.paidAt
+              ? { label: t("actions.unmarkPaid"), icon: "i-lucide-circle-slash", onSelect: () => setPaid(appointment, false) }
+              : { label: t("actions.markPaid"), icon: "i-lucide-circle-euro", onSelect: () => setPaid(appointment, true) },
+          ]
+        : []),
     ],
   ];
   if (canAccessWorkspace.value) {
@@ -1109,6 +1136,7 @@ function resetFilters() {
   if (view.value === "list") {
     filters.lessonTypeId = "";
     filters.status = DEFAULT_STATUS_FILTER;
+    filters.paid = "";
     filters.from = "";
     filters.to = "";
   }
@@ -1132,6 +1160,26 @@ async function markCompleted(appointment: AppointmentListItem) {
     const err = e as { data?: { data?: { message?: string }; message?: string }; statusMessage?: string };
     error.value =
       err.data?.data?.message || err.data?.message || err.statusMessage || t("appointments.completeFailed");
+  } finally {
+    savingId.value = "";
+  }
+}
+
+async function setPaid(appointment: AppointmentListItem, paid: boolean) {
+  if (!primaryTenant.value?.tenantId || !canManageTenant.value) return;
+  savingId.value = appointment.id;
+  error.value = "";
+  try {
+    await $fetch(`/api/v1/tenants/${primaryTenant.value.tenantId}/appointments/${appointment.id}/paid`, {
+      method: "POST",
+      credentials: "include",
+      body: { paid },
+    });
+    await loadAppointments();
+  } catch (e: unknown) {
+    const err = e as { data?: { data?: { message?: string }; message?: string }; statusMessage?: string };
+    error.value =
+      err.data?.data?.message || err.data?.message || err.statusMessage || t("appointments.paidFailed");
   } finally {
     savingId.value = "";
   }
@@ -1534,6 +1582,15 @@ watch(
               :ui="filterSelectUi"
             />
           </UFormField>
+          <UFormField v-if="canManageTenant" :label="t('appointments.paidFilter')" class="min-w-0">
+            <USelect
+              v-model="paidFilterModel"
+              size="md"
+              :items="paidFilterItems"
+              class="w-full"
+              :ui="filterSelectUi"
+            />
+          </UFormField>
           <UFormField :label="t('common.from')" class="min-w-0">
             <UInput
               v-model="filters.from"
@@ -1627,6 +1684,12 @@ watch(
                 >
                   {{ appointmentStatusLabel(appointment.status) }}
                 </UBadge>
+                <AppointmentPaidIcon
+                  v-if="canManageTenant && appointment.paidAt"
+                  :paid-at="appointment.paidAt"
+                  :paid-by="appointment.paidBy"
+                  class="mt-0.5 size-5"
+                />
               </div>
               <div class="mt-1.5 flex flex-wrap gap-2 text-xs text-neutral-600 dark:text-neutral-400">
                 <span v-if="teachersCaption(appointment)" class="inline-flex items-center gap-1.5">
@@ -1648,9 +1711,11 @@ watch(
               :show-duplicate="canAccessWorkspace"
               :show-complete="canAccessWorkspace"
               :show-delete="canAccessWorkspace"
+              :show-paid="canManageTenant"
               @edit="openEditAppointment(appointment)"
               @duplicate="openDuplicateAppointment(appointment)"
               @complete="markCompleted(appointment)"
+              @toggle-paid="setPaid(appointment, $event)"
               @delete="deleteAppointment(appointment)"
             />
           </div>
@@ -1737,6 +1802,7 @@ watch(
             :title-of="appointmentTitle"
             :format-time="formatTime"
             :menu-items="timelineMenuItems"
+            :show-paid="canManageTenant"
             @open="openEditAppointment"
             @move="onTimelineMove"
             @create="onTimelineCreate"
@@ -1791,14 +1857,22 @@ watch(
                       <span class="font-medium tabular-nums whitespace-nowrap">
                         {{ formatTime(appointment.startsAt) }}–{{ formatTime(appointment.endsAt) }}
                       </span>
-                      <UBadge
-                        v-if="appointmentStatusLabel(appointment.status)"
-                        :color="appointmentStatusColor(appointment.status)"
-                        variant="subtle"
-                        size="xs"
-                      >
-                        {{ appointmentStatusLabel(appointment.status) }}
-                      </UBadge>
+                      <span class="flex shrink-0 items-center gap-1">
+                        <UBadge
+                          v-if="appointmentStatusLabel(appointment.status)"
+                          :color="appointmentStatusColor(appointment.status)"
+                          variant="subtle"
+                          size="xs"
+                        >
+                          {{ appointmentStatusLabel(appointment.status) }}
+                        </UBadge>
+                        <AppointmentPaidIcon
+                          v-if="canManageTenant && appointment.paidAt"
+                          :paid-at="appointment.paidAt"
+                          :paid-by="appointment.paidBy"
+                          class="size-4"
+                        />
+                      </span>
                     </div>
                     <p class="mt-0.5 font-medium truncate">{{ appointmentTitle(appointment) }}</p>
                     <div class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-neutral-500">
@@ -1815,9 +1889,11 @@ watch(
                     :show-duplicate="canAccessWorkspace"
                     :show-complete="canAccessWorkspace"
                     :show-delete="canAccessWorkspace"
+                    :show-paid="canManageTenant"
                     @edit="openEditAppointment(appointment)"
                     @duplicate="openDuplicateAppointment(appointment)"
                     @complete="markCompleted(appointment)"
+                    @toggle-paid="setPaid(appointment, $event)"
                     @delete="deleteAppointment(appointment)"
                   />
                 </div>

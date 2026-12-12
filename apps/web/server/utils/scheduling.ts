@@ -670,6 +670,8 @@ export async function listAppointments(
     page?: string | number;
     pageSize?: string | number;
     sort?: string;
+    /** "paid" | "unpaid"; callers must only pass it for admins (payment is admin-only). */
+    paid?: string;
   },
 ) {
   const startsAtFilter: Prisma.DateTimeFilter = {};
@@ -706,6 +708,7 @@ export async function listAppointments(
     ...(Object.keys(startsAtFilter).length ? { startsAt: startsAtFilter } : {}),
     ...(statusFilter?.length ? { status: { in: statusFilter } } : {}),
     ...(lessonTypeId ? { lessonTypeId } : {}),
+    ...(query.paid === "paid" ? { paidAt: { not: null } } : query.paid === "unpaid" ? { paidAt: null } : {}),
     ...(teacherId || q
       ? {
           AND: [
