@@ -114,7 +114,10 @@
       "time": "Zeit",
       "contact": "Kontakt",
       "note": "Notiz"
-    }
+    },
+    "paid": "Bezahlt",
+    "paidBy": "Bezahlt – markiert von {name} am {date}",
+    "paidOn": "Bezahlt – markiert am {date}"
   },
   "quickCapture": {
     "teacherFallback": "Lehrer",
@@ -357,7 +360,9 @@
     "confirmRemoveGoogle": "{label} ist mit Google Kontakte synchronisiert und wird dort ebenfalls gelöscht. Fortfahren?",
     "confirmRemovePhone": "{label} wirklich vom Telefon entfernen?",
     "thisContact": "Diesen Kontakt",
-    "namedContact": "Kontakt „{name}“"
+    "namedContact": "Kontakt „{name}“",
+    "markPaid": "Als bezahlt markieren",
+    "unmarkPaid": "Bezahlt-Markierung entfernen"
   },
   "picker": {
     "remove": "{name} entfernen",
@@ -474,7 +479,11 @@
     "markDone": "Als erledigt markieren",
     "edit": "Bearbeiten",
     "duplicate": "Duplizieren",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "paidFailed": "Bezahlt-Status konnte nicht gespeichert werden",
+    "paidFilter": "Bezahlung",
+    "paidFilterPaid": "Bezahlt",
+    "paidFilterUnpaid": "Nicht bezahlt"
   },
   "timeline": {
     "team": "Team",

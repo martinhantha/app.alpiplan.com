@@ -144,6 +144,7 @@ model User {
   assistantPreferences UserAssistantPreference[]
   tenantsDeletedAsUser Tenant[] @relation("TenantDeletedBy")
   appointmentsCreated  Appointment[] @relation("AppointmentCreatedBy")
+  appointmentsMarkedPaid Appointment[] @relation("AppointmentPaidBy")
   pushTokens           DevicePushToken[]
   briefingPushes       NextDayBriefingPush[]
   passwordTokens       PasswordToken[]
@@ -399,9 +400,13 @@ model Appointment {
   draftReminderAt       DateTime?
   draftReminderText     String?
   draftReminderSentAt   DateTime?
+  /// admin-only payment flag: set when an admin marks the appointment as paid, null = not paid
+  paidAt                DateTime?
+  paidByUserId          String?           @db.Uuid
 
   tenant     Tenant          @relation(fields: [tenantId], references: [id])
   createdBy  User?           @relation("AppointmentCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  paidBy     User?           @relation("AppointmentPaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull)
   lessonType LessonType?     @relation(fields: [lessonTypeId], references: [id])
   teacher    TeacherProfile? @relation(fields: [teacherId], references: [id])
   resource   Resource?       @relation(fields: [resourceId], references: [id])

@@ -18,13 +18,15 @@ import { toWhatsAppHref, whatsappAppLabel } from "../utils/whatsapp";
 
 const props = withDefaults(
   defineProps<{
-    appointment: AppointmentContactSource & { status: string };
+    appointment: AppointmentContactSource & { status: string; paidAt?: string | null };
     loading?: boolean;
     compact?: boolean;
     showComplete?: boolean;
     showDelete?: boolean;
     showEdit?: boolean;
     showDuplicate?: boolean;
+    /** Admin-only: offers "mark as paid" in the ⋮ menu. */
+    showPaid?: boolean;
   }>(),
   {
     loading: false,
@@ -33,6 +35,7 @@ const props = withDefaults(
     showDelete: true,
     showEdit: true,
     showDuplicate: false,
+    showPaid: false,
   },
 );
 
@@ -41,6 +44,7 @@ const emit = defineEmits<{
   delete: [];
   edit: [];
   duplicate: [];
+  togglePaid: [paid: boolean];
 }>();
 
 const { t } = useI18n();
@@ -106,8 +110,24 @@ const canComplete = computed(
 const canDelete = computed(() => props.showDelete);
 const canEdit = computed(() => props.showEdit);
 const canDuplicate = computed(() => props.showDuplicate);
+const isPaid = computed(() => Boolean(props.appointment.paidAt));
 
+const paidItem = computed((): DropdownMenuItem | null =>
+  props.showPaid
+    ? {
+        label: isPaid.value ? t("actions.unmarkPaid") : t("actions.markPaid"),
+        icon: isPaid.value ? "i-lucide-circle-slash" : "i-lucide-circle-euro",
+        onSelect: () => emit("togglePaid", !isPaid.value),
+      }
+    : null,
+);
+
+/**
+ * Below 1500px the menu holds everything that has no button of its own.
+ * From 1500px all regular actions are buttons, so the menu only carries the admin-only paid toggle.
+ */
 const overflowItems = computed((): DropdownMenuItem[][] => {
+  if (isWideLayout.value) return paidItem.value ? [[paidItem.value]] : [];
   const items: DropdownMenuItem[] = [];
   if (canSaveContact.value) {
     items.push({
@@ -128,6 +148,7 @@ const overflowItems = computed((): DropdownMenuItem[][] => {
   if (canDuplicate.value) {
     items.push({ label: t("common.duplicate"), icon: "i-lucide-copy-plus", onSelect: () => emit("duplicate") });
   }
+  if (paidItem.value) items.push(paidItem.value);
   if (canDelete.value) {
     items.push({
       label: t("common.delete"),
@@ -139,7 +160,7 @@ const overflowItems = computed((): DropdownMenuItem[][] => {
   return items.length ? [items] : [];
 });
 
-const showOverflowMenu = computed(() => !isWideLayout.value && overflowItems.value.length > 0);
+const showOverflowMenu = computed(() => overflowItems.value.length > 0);
 
 const hasActions = computed(
   () =>
@@ -151,7 +172,8 @@ const hasActions = computed(
         canEdit.value ||
         canDuplicate.value ||
         canComplete.value ||
-        canDelete.value,
+        canDelete.value ||
+        props.showPaid,
     ),
 );
 

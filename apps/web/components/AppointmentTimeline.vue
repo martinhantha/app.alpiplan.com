@@ -6,6 +6,9 @@ export interface TimelineAppointment {
   status: "draft" | "confirmed" | "completed" | "cancelled";
   lessonType: { id: string; name: string; color?: string | null } | null;
   resource: { id: string; name: string } | null;
+  /** Only delivered to admins. */
+  paidAt?: string | null;
+  paidBy?: { id: string; name: string } | null;
 }
 
 export type TimelineBlockKind = "vacation" | "sick" | "block" | "unavailable";
@@ -79,6 +82,8 @@ const props = defineProps<{
   titleOf: (appointment: T) => string;
   formatTime: (value: string | Date) => string;
   menuItems?: (appointment: T) => DropdownMenuItem[][];
+  /** Admin-only: show the paid coin next to the status tick. */
+  showPaid?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -612,7 +617,13 @@ function chipTitle(appointment: T) {
                     <UIcon
                       v-else-if="item.appointment.status === 'completed'"
                       name="i-lucide-circle-check"
-                      class="size-3 shrink-0 text-emerald-600 dark:text-emerald-400"
+                      class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                    />
+                    <AppointmentPaidIcon
+                      v-if="showPaid && item.appointment.paidAt"
+                      :paid-at="item.appointment.paidAt"
+                      :paid-by="item.appointment.paidBy"
+                      class="size-4"
                     />
                   </span>
                   <span class="block truncate text-xs font-semibold">{{ titleOf(item.appointment) }}</span>

@@ -1,0 +1,6 @@
+ALTER TABLE "Appointment" ADD COLUMN IF NOT EXISTS "paidAt" TIMESTAMP(3);
+ALTER TABLE "Appointment" ADD COLUMN IF NOT EXISTS "paidByUserId" UUID;
+
+ALTER TABLE "Appointment"
+  ADD CONSTRAINT "Appointment_paidByUserId_fkey"
+  FOREIGN KEY ("paidByUserId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;

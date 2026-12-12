@@ -25,6 +25,9 @@ interface AppointmentListItem {
     displayName: string;
     phones?: { e164: string | null; raw: string | null; isPrimary: boolean }[];
   } | null;
+  /** Only delivered to admins/superadmins. */
+  paidAt?: string | null;
+  paidBy?: { id: string; name: string } | null;
 }
 
 const { user, primaryTenant, teacherLabel, resourcesEnabled, speechRecognitionEnabled, canManageTenant, canPlanAllAppointments, canAccessWorkspace } =
@@ -298,6 +301,26 @@ async function markCompleted(appointment: AppointmentListItem) {
   }
 }
 
+async function setPaid(appointment: AppointmentListItem, paid: boolean) {
+  if (!primaryTenant.value?.tenantId || !canManageTenant.value) return;
+  savingId.value = appointment.id;
+  appointmentsError.value = "";
+  try {
+    await $fetch(`/api/v1/tenants/${primaryTenant.value.tenantId}/appointments/${appointment.id}/paid`, {
+      method: "POST",
+      credentials: "include",
+      body: { paid },
+    });
+    await loadAppointments();
+  } catch (e: unknown) {
+    const err = e as { data?: { data?: { message?: string }; message?: string }; statusMessage?: string };
+    appointmentsError.value =
+      err.data?.data?.message || err.data?.message || err.statusMessage || t("appointments.paidFailed");
+  } finally {
+    savingId.value = "";
+  }
+}
+
 async function deleteAppointment(appointment: AppointmentListItem) {
   if (!primaryTenant.value?.tenantId) return;
   if (
@@ -444,6 +467,12 @@ async function deleteAppointment(appointment: AppointmentListItem) {
                   >
                     {{ appointmentStatusLabel(appointment.status) }}
                   </UBadge>
+                  <AppointmentPaidIcon
+                    v-if="canManageTenant && appointment.paidAt"
+                    :paid-at="appointment.paidAt"
+                    :paid-by="appointment.paidBy"
+                    class="mt-0.5 size-5"
+                  />
                 </div>
                 <div class="mt-1.5 flex flex-wrap gap-2 text-xs text-neutral-600 dark:text-neutral-400">
                   <span v-if="teachersCaption(appointment)">{{ teachersCaption(appointment) }}</span>
@@ -459,9 +488,11 @@ async function deleteAppointment(appointment: AppointmentListItem) {
                 :show-duplicate="canAccessWorkspace"
                 :show-complete="canAccessWorkspace"
                 :show-delete="canAccessWorkspace"
+                :show-paid="canManageTenant"
                 @edit="openEditAppointment(appointment)"
                 @duplicate="openDuplicateAppointment(appointment)"
                 @complete="markCompleted(appointment)"
+                @toggle-paid="setPaid(appointment, $event)"
                 @delete="deleteAppointment(appointment)"
               />
             </div>

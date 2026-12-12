@@ -1,5 +1,6 @@
 import { getRouterParam } from "h3";
 import { throwNotFound } from "~/server/utils/api-errors";
+import { withAppointmentPayment } from "~/server/utils/appointment-payment";
 import { requireTenantAccess, staffAppointmentScope, staffOwnsAppointment } from "~/server/utils/authz";
 import { getAppointment } from "~/server/utils/scheduling";
 
@@ -17,5 +18,6 @@ export default defineEventHandler(async (event) => {
   if (!staffOwnsAppointment(scope.forceTeacherId, appointment)) {
     throwNotFound("Termin nicht gefunden", { appointmentId: appointment.id });
   }
-  return appointment;
+  const [withPayment] = await withAppointmentPayment(access, [appointment]);
+  return withPayment;
 });
