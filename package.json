@@ -1,6 +1,6 @@
 {
   "name": "alpiplan",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "private": true,
   "packageManager": "pnpm@9.15.9",
   "description": "Alpiplan (ogama) — multi-tenant scheduling platform",

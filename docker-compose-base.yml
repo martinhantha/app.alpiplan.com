@@ -60,7 +60,8 @@ services:
       - "-c"
       - |
         export -p | grep -E '^export (DB_|AWS_)' > /etc/environment
-        echo '0 3 * * * . /etc/environment; /usr/local/bin/backup.sh >> /var/log/cron.log 2>&1' | crontab -
+        # ">" not ">>": the log holds only the last run, so it can never fill the disk.
+        echo '0 3 * * * . /etc/environment; /usr/local/bin/backup.sh > /var/log/cron.log 2>&1' | crontab -
         crond -f -l 2
     labels:
       - coolify.persistent=true
