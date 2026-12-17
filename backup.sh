@@ -44,8 +44,11 @@ fi
 echo "✅ Database dump created: ${DB_BACKUP_FILE} ($(wc -c < "${DB_BACKUP_FILE}" | tr -d ' ') bytes)"
 
 # --- Upload DB backup ---
+# --no-progress: without a TTY the progress bar is written into the log as endless \r lines
+# (a never-truncated cron.log grew to ~13 GB and filled the disk on the server).
 echo "→ Uploading DB backup..."
 aws s3 cp "${DB_BACKUP_FILE}" "s3://${AWS_BACKUP_BUCKET}/db/${DATE}/" \
+  --no-progress \
   --endpoint-url="${AWS_ENDPOINT}" \
   --region "${AWS_REGION}"
 
@@ -56,6 +59,7 @@ if [ -n "${AWS_BUCKET:-}" ]; then
   aws s3 sync \
     "s3://${AWS_BUCKET}/" \
     "s3://${AWS_BACKUP_BUCKET}/files/${DATE}/" \
+    --no-progress \
     --endpoint-url="${AWS_ENDPOINT}" \
     --region "${AWS_REGION}" \
     --exclude "cache/*"
